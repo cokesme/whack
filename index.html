@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whack-a-Fool — Michael is a Fool</title>
+<style>
+  :root {
+    --bg: #16112c;
+    --panel: #221b3f;
+    --ink: #f7f0ff;
+    --hot: #ffd23f;
+    --pink: #ff5e9c;
+    --mint: #4ade80;
+    --hole: #100c22;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: ui-rounded, "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(1200px 700px at 50% -10%, #3a2c6b 0%, var(--bg) 55%);
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .app {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    text-align: center;
+  }
+  header h1 {
+    margin: 0;
+    font-size: clamp(1.4rem, 4vw, 2rem);
+    letter-spacing: .02em;
+  }
+  header p { margin: 6px 0 0; color: #c9bdeb; font-size: .95rem; }
+  .hud {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 18px 0 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .hud span {
+    background: var(--panel);
+    border: 1px solid #392b67;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: .9rem;
+  }
+  .hud strong { color: var(--hot); }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    width: min(560px, 94vw);
+    aspect-ratio: 1;
+    padding: 12px;
+    background: #1a1335;
+    border: 1px solid #372a63;
+    border-radius: 24px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.45);
+  }
+  .hole {
+    position: relative;
+    overflow: hidden;
+    border-radius: 26%;
+    background: radial-gradient(circle at 50% 45%, #241b47 0%, #0d0a1e 62%, #070613 100%);
+    box-shadow: inset 0 8px 16px rgba(0,0,0,.55), 0 1px 0 #3a2d64;
+  }
+  .fool {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 10%;
+    transform: translateY(110%);
+    transition: transform .18s cubic-bezier(.34,1.56,.64,1);
+    pointer-events: none;
+    cursor: pointer;
+  }
+  .hole.active .fool { transform: translateY(6%); pointer-events: auto; }
+  .fool-face {
+    font-size: clamp(1.6rem, 6vw, 3rem);
+    line-height: 1;
+    filter: drop-shadow(0 3px 6px rgba(0,0,0,.4));
+    animation: bob .5s ease-in-out infinite alternate;
+  }
+  .fool-name {
+    margin-top: 2px;
+    font-size: clamp(.55rem, 2vw, .72rem);
+    font-weight: 800;
+    letter-spacing: .08em;
+    color: var(--pink);
+    text-transform: uppercase;
+  }
+  .hole.caught::after {
+    content: "+1";
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: clamp(1.1rem, 4vw, 1.8rem);
+    font-weight: 900;
+    color: var(--hot);
+    text-shadow: 0 2px 10px rgba(0,0,0,.5);
+    animation: pop .32s ease-out both;
+    pointer-events: none;
+  }
+  @keyframes bob { from { transform: translateY(-3%) rotate(-4deg); } to { transform: translateY(3%) rotate(4deg); } }
+  @keyframes pop { from { opacity: 1; transform: scale(.7); } to { opacity: 0; transform: scale(1.5); } }
+  .hint { margin: 14px 0 0; color: #ad9fd0; font-size: .82rem; }
+  .hint kbd {
+    background:#2a214b; border:1px solid #473775; border-radius:6px;
+    padding: 1px 7px; font-family: inherit; font-size:.85em;
+  }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(10,7,24,.72);
+    backdrop-filter: blur(6px);
+    padding: 20px;
+    z-index: 10;
+    overflow: auto;
+  }
+  .overlay.off { display: none; }
+  .card {
+    background: linear-gradient(180deg, #241b46, #16112d);
+    border: 1px solid #493a7a;
+    border-radius: 26px;
+    padding: 30px 26px;
+    width: min(520px, 100%);
+    box-shadow: 0 30px 80px rgba(0,0,0,.55);
+    animation: rise .28s ease-out both;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px) scale(.97); } to { opacity: 1; transform: none; } }
+  .card .kicker { font-size: .78rem; letter-spacing: .22em; text-transform: uppercase; color:#c4b6ec; margin: 0 0 6px; }
+  .card h2 { margin: 0 0 10px; font-size: clamp(1.3rem, 4.6vw, 1.75rem); }
+  .card p { margin: 0 auto 8px; color:#cfc2ee; line-height: 1.5; max-width: 42ch; font-size: .95rem; }
+  .card .big-reveal {
+    font-size: clamp(1.9rem, 8vw, 3.2rem);
+    font-weight: 900;
+    color: var(--hot);
+    letter-spacing: .02em;
+    text-shadow: 0 4px 0 #7d4a20, 0 10px 30px rgba(255,210,63,.35);
+    margin: 4px 0 12px;
+    animation: wobble .6s ease-in-out .2s 1 both;
+  }
+  @keyframes wobble { 0%,100% { transform:none; } 25% { transform: rotate(-3deg) scale(1.04); } 75% { transform: rotate(3deg) scale(1.04); } }
+  .card .stats { font-variant-numeric: tabular-nums; font-size: .85rem; color:#b9aade; }
+  button.btn {
+    margin: 14px auto 0;
+    display: block;
+    cursor: pointer;
+    border: 0;
+    padding: 12px 26px;
+    border-radius: 999px;
+    font: inherit;
+    font-weight: 800;
+    letter-spacing: .06em;
+    color: #1b1230;
+    background: linear-gradient(180deg, #ffd23f, #ffb423);
+    box-shadow: 0 6px 0 #9c6412, 0 12px 24px rgba(255,180,35,.35);
+    transition: transform .08s ease, box-shadow .08s ease;
+  }
+  button.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 0 #9c6412, 0 16px 30px rgba(255,180,35,.45); }
+  button.btn:active { transform: translateY(3px); box-shadow: 0 3px 0 #9c6412; }
+  button.btn:focus-visible { outline: 3px solid #7effbf; outline-offset: 3px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+
+  .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 20; overflow: hidden; display: none; }
+  .confetti.on { display: block; }
+  .confetti i {
+    position: absolute;
+    top: -20px;
+    width: 10px; height: 16px;
+    border-radius: 3px;
+    opacity: .95;
+    animation: fall linear forwards;
+  }
+  @keyframes fall { to { transform: translateY(125vh) rotate(720deg); opacity: .7; } }
+  @media (prefers-reduced-motion: reduce) {
+    .fool-face, .hole.caught::after, .card, .big-reveal, .confetti i { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+    .fool { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Whack-a-Fool</h1>
+      <p id="tagline">Whack 12 Michaels before the clock runs out.</p>
+    </header>
+
+    <div class="hud">
+      <span>Caught <strong id="score">0</strong> / <strong id="target">12</strong></span>
+      <span>Escaped <strong id="missed">0</strong></span>
+      <span>Time <strong id="time">40</strong>s</span>
+    </div>
+
+    <div id="board" class="board" aria-label="Whack-a-Fool board with nine holes"></div>
+    <p class="hint">Tap a Michael when he pops up &nbsp;·&nbsp; or mash <kbd>1</kbd>–<kbd>9</kbd> to whack holes</p>
+    <span id="announce" class="sr-only" aria-live="polite"></span>
+  </div>
+
+  <!-- Intro card -->
+  <div id="introOverlay" class="overlay">
+    <div class="card">
+      <p class="kicker">The official assessment</p>
+      <h2>Find Michael. Whack Michael.</h2>
+      <p>Michael is hiding in nine holes. Whack him <strong>12 times</strong> in <strong>40 seconds</strong> and the certificate is yours. Every time a Michael escapes, he gets braver.</p>
+      <p>Tap with your mouse or finger. On a keyboard, <kbd>1</kbd>–<kbd>9</kbd> whack the holes left to right, top to bottom.</p>
+      <button class="btn" id="startBtn" type="button">Start whacking</button>
+      <p class="stats" style="margin-top:12px">No downloads. No installs. Just one fool.</p>
+    </div>
+  </div>
+
+  <!-- Win / time-up card -->
+  <div id="outroOverlay" class="overlay off" role="dialog" aria-modal="true" aria-labelledby="outroTitle">
+    <div class="card">
+      <p class="kicker" id="outroKicker">Verdict</p>
+      <h2 class="big-reveal" id="outroTitle">MICHAEL IS A FOOL.</h2>
+      <p id="outroReason"></p>
+      <p class="stats" id="outroStats"></p>
+      <button class="btn" id="againBtn" type="button">Play again</button>
+    </div>
+  </div>
+
+  <div id="confetti" class="confetti" aria-hidden="true"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var TOTAL_MS = 40000;
+  var TARGET = 12;
+
+  var els = {
+    board: document.getElementById('board'),
+    score: document.getElementById('score'),
+    missed: document.getElementById('missed'),
+    time: document.getElementById('time'),
+    target: document.getElementById('target'),
+    announce: document.getElementById('announce'),
+    intro: document.getElementById('introOverlay'),
+    outro: document.getElementById('outroOverlay'),
+    introBtn: document.getElementById('startBtn'),
+    againBtn: document.getElementById('againBtn'),
+    outroTitle: document.getElementById('outroTitle'),
+    reason: document.getElementById('outroReason'),
+    stats: document.getElementById('outroStats'),
+    kicker: document.getElementById('outroKicker'),
+    confetti: document.getElementById('confetti'),
+    tagline: document.getElementById('tagline')
+  };
+
+  els.target.textContent = String(TARGET);
+
+  // Build the board: 9 holes, each holding one hidden fool.
+  var holes = [];
+  for (var i = 0; i < 9; i++) {
+    var hole = document.createElement('div');
+    hole.className = 'hole';
+    hole.dataset.index = String(i + 1);
+    hole.setAttribute('aria-label', 'Hole ' + (i + 1));
+
+    var fool = document.createElement('div');
+    fool.className = 'fool';
+    fool.innerHTML = '<span class="fool-face" aria-hidden="true">\uD83E\uDD21</span>' +
+                     '<span class="fool-name">Michael</span>';
+    hole.appendChild(fool);
+    els.board.appendChild(hole);
+    holes.push(hole);
+  }
+
+  // State
+  var running = false;
+  var score = 0;
+  var missed = 0;
+  var deadline = 0;
+  var currentHole = null;
+  var lastHole = null;
+  var spawnTimer = 0;
+  var lifeTimer = 0;
+  var tickTimer = 0;
+  var fxTimers = [];
+
+  // Tiny sound blips. Only created after the first real user gesture.
+  var audioCtx = null;
+  function ensureAudio() {
+    if (audioCtx) return;
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    try { audioCtx = new Ctx(); } catch (e) { audioCtx = null; }
+  }
+  function blip(freq, duration) {
+    if (!audioCtx) return;
+    try {
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = freq;
+      gain.gain.value = 0.035;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      var now = audioCtx.currentTime;
+      gain.gain.setValueAtTime(0.035, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.start(now);
+      osc.stop(now + duration);
+    } catch (e) { /* ignore audio failures */ }
+  }
+
+  function say(text) { els.announce.textContent = text; }
+
+  function updateHud() {
+    els.score.textContent = String(score);
+    els.missed.textContent = String(missed);
+  }
+
+  function paintTime() {
+    var left = Math.max(0, deadline - Date.now());
+    els.time.textContent = String(Math.ceil(left / 1000));
+  }
+
+  function randomInt(min, max) {
+    return min + Math.floor(Math.random() * (max - min + 1));
+  }
+
+  function pickHole() {
+    var pool = holes.filter(function (h) { return h !== lastHole; });
+    return pool[randomInt(0, pool.length - 1)];
+  }
+
+  function hideCurrent() {
+    if (currentHole) {
+      currentHole.classList.remove('active');
+      currentHole = null;
+    }
+    if (lifeTimer) { clearTimeout(lifeTimer); lifeTimer = 0; }
+  }
+
+  function clearAllTimers() {
+    if (spawnTimer) { clearTimeout(spawnTimer); spawnTimer = 0; }
+    if (lifeTimer) { clearTimeout(lifeTimer); lifeTimer = 0; }
+    if (tickTimer) { clearInterval(tickTimer); tickTimer = 0; }
+    fxTimers.forEach(function (t) { clearTimeout(t); });
+    fxTimers = [];
+    hideCurrent();
+  }
+
+  function spawn() {
+    if (!running) return;
+    lastHole = null;
+    var hole = pickHole();
+    currentHole = hole;
+    lastHole = hole;
+    hole.classList.add('active');
+
+    var life = randomInt(850, 1300);
+    lifeTimer = setTimeout(function () {
+      if (!running || currentHole !== hole) return;
+      // Escaped!
+      hole.classList.remove('active');
+      currentHole = null;
+      missed += 1;
+      updateHud();
+      say('Michael escaped! Escaped ' + missed + ' times.');
+      blip(180, 0.10);
+      scheduleNext();
+    }, life);
+  }
+
+  function scheduleNext() {
+    if (!running) return;
+    var gap = randomInt(220, 520);
+    spawnTimer = setTimeout(function () {
+      if (!running) return;
+      spawn();
+    }, gap);
+  }
+
+  function whack(hole) {
+    if (!running || hole !== currentHole || !hole.classList.contains('active')) return;
+
+    // Resolve the current spawn as caught.
+    hideCurrent();
+    hole.classList.remove('active');
+    hole.classList.add('caught');
+
+    score += 1;
+    updateHud();
+    say('Caught Michael! ' + score + ' of ' + TARGET + '.');
+    blip(440 + score * 18, 0.06);
+
+    var t = setTimeout(function () { hole.classList.remove('caught'); }, 320);
+    fxTimers.push(t);
+
+    if (score >= TARGET) {
+      finish('win');
+      return;
+    }
+    scheduleNext();
+  }
+
+  function finish(reason) {
+    running = false;
+    clearAllTimers();
+    updateHud();
+
+    var isWin = reason === 'win';
+    els.outroTitle.textContent = 'MICHAEL IS A FOOL.';
+    els.kicker.textContent = isWin ? 'Certified' : 'Time\u2019s up';
+
+    if (isWin) {
+      els.reason.textContent = 'You whacked twelve Michaels in forty seconds. A fool was caught, and his name is Michael.';
+    } else {
+      els.reason.textContent = 'Time ran out and Michael got away with it. That does not make him less of a fool, it only makes him a faster one. Michael is still a fool.';
+    }
+
+    els.stats.textContent = 'Caught: ' + score + ' / ' + TARGET + ' \u00B7 Escaped: ' + missed;
+
+    els.intro.classList.add('off');
+    els.outro.classList.remove('off');
+    els.outro.setAttribute('aria-hidden', 'false');
+    els.tagline.textContent = 'Verdict rendered. Michael is a fool.';
+
+    if (isWin) {
+      els.confetti.classList.add('on');
+      els.confetti.innerHTML = '';
+      for (var n = 0; n < 26; n++) {
+        var bit = document.createElement('i');
+        var colors = ['#ffd23f', '#ff5e9c', '#4ade80', '#7cb7ff', '#c59bff'];
+        bit.style.left = Math.random() * 100 + '%';
+        bit.style.background = colors[Math.floor(Math.random() * colors.length)];
+        bit.style.animationDuration = (randomInt(1400, 2400) / 1000) + 's';
+        bit.style.animationDelay = (randomInt(0, 400) / 1000) + 's';
+        bit.style.width = randomInt(7, 12) + 'px';
+        bit.style.height = randomInt(12, 20) + 'px';
+        bit.style.transform = 'rotate(' + randomInt(0, 360) + 'deg)';
+        els.confetti.appendChild(bit);
+      }
+    } else {
+      els.confetti.classList.remove('on');
+      els.confetti.innerHTML = '';
+    }
+
+    setTimeout(function () { els.againBtn.focus(); }, 30);
+  }
+
+  function tick() {
+    if (!running) return;
+    paintTime();
+    if (Date.now() >= deadline) {
+      finish('timeout');
+    }
+  }
+
+  function resetRound() {
+    clearAllTimers();
+    score = 0;
+    missed = 0;
+    currentHole = null;
+    lastHole = null;
+    running = false;
+    holes.forEach(function (h) { h.classList.remove('active', 'caught'); });
+    updateHud();
+    els.score.textContent = '0';
+    els.missed.textContent = '0';
+    els.time.textContent = String(Math.ceil(TOTAL_MS / 1000));
+    els.confetti.classList.remove('on');
+    els.confetti.innerHTML = '';
+    els.outro.classList.add('off');
+    els.intro.classList.remove('off');
+    els.outro.setAttribute('aria-hidden', 'true');
+  }
+
+  function startGame() {
+    resetRound();
+    running = true;
+    deadline = Date.now() + TOTAL_MS;
+    paintTime();
+    els.intro.classList.add('off');
+    els.outro.classList.add('off');
+    els.outro.setAttribute('aria-hidden', 'true');
+    els.tagline.textContent = 'Whack 12 Michaels before the clock runs out.';
+    tickTimer = setInterval(tick, 120);
+    scheduleNext();
+  }
+
+  // Pointer / click handling: any click inside an active hole catches its fool.
+  els.board.addEventListener('pointerdown', function (ev) {
+    var hole = ev.target && ev.target.closest ? ev.target.closest('.hole') : null;
+    if (!hole || !els.board.contains(hole)) return;
+    if (!running) return;
+    whack(hole);
+  }, { passive: true });
+
+  // Keyboard support: keys 1-9 whack holes, in reading order.
+  document.addEventListener('keydown', function (ev) {
+    if (!running || ev.repeat) return;
+    if (/^[1-9]$/.test(ev.key)) {
+      ev.preventDefault();
+      var idx = Number(ev.key) - 1;
+      if (holes[idx]) whack(holes[idx]);
+    }
+  });
+
+  els.introBtn.addEventListener('click', function () {
+    ensureAudio();
+    startGame();
+  });
+
+  els.againBtn.addEventListener('click', function () {
+    ensureAudio();
+    startGame();
+  });
+
+  // Make sure the overlay is not blocking anything when hidden.
+  els.outro.classList.add('off');
+  // Prep the idle visuals.
+  els.target.textContent = String(TARGET);
+  els.score.textContent = '0';
+  els.missed.textContent = '0';
+  els.time.textContent = String(Math.ceil(TOTAL_MS / 1000));
+
+  // Expose a small hook for casual debugging in the console.
+  window.WhackAFool = {
+    start: startGame,
+    reset: resetRound,
+    state: function () {
+      return { score: score, missed: missed, running: running, currentHole: currentHole ? Number(currentHole.dataset.index) : null };
+    }
+  };
+})();
+</script>
+</body>
+</html>
